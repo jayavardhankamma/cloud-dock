@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>CloudDock: Advanced Container Management</title>
+
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&family=Roboto:wght@300;400;500&display=swap" rel="stylesheet">
+
+  <style>
+    :root{
+      --primary-color:#2c3e50;
+      --secondary-color:#34495e;
+      --accent-color:#3498db;
+      --success:#2ecc71;
+      --bg:#f8fbfd;
+      --light:#ecf0f1;
+      --text:#444;
+      --card-shadow: 0 8px 16px rgba(0,0,0,0.08);
+      --glass: rgba(255,255,255,0.8);
+    }
+
+    html { scroll-behavior: smooth; }
+    body{ font-family: 'Roboto', sans-serif; margin:0; background:var(--bg); color:var(--text); line-height:1.6; }
+
+    .container { max-width:1100px; margin:0 auto; padding:0 20px; }
+
+    header {
+      background: linear-gradient(135deg,var(--primary-color),var(--secondary-color));
+      color:var(--light);
+      padding:40px 0 30px; text-align:center;
+    }
+    header .icon { font-size:48px; color:var(--accent-color); margin-bottom:8px; }
+    header h1 { margin:0; font-family:'Poppins',sans-serif; font-size:36px; }
+    header p { margin-top:8px; color:#dcdfe3; max-width:760px; margin-left:auto;margin-right:auto; }
+
+    nav { background:var(--secondary-color); padding:10px; position:sticky; top:0; z-index:20; box-shadow:0 4px 8px rgba(0,0,0,0.06); }
+    nav .container { display:flex; justify-content:center; gap:12px; flex-wrap:wrap; }
+    nav a { color:var(--light); text-decoration:none; padding:8px 14px; font-weight:600; border-radius:6px; font-family: 'Poppins', sans-serif; }
+    nav a:hover { background:var(--accent-color); }
+
+    main section { padding:40px 0; background:white; margin-bottom:12px; border-bottom:1px solid #eef1f3; }
+    h2 { font-family:'Poppins', sans-serif; color:var(--primary-color); font-size:28px; text-align:center; margin-bottom:18px; }
+
+    /* Dashboard / containers grid */
+    #dashboard .controls {
+      display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:18px; flex-wrap:wrap;
+    }
+    #dashboard .controls .left { display:flex; gap:8px; align-items:center; }
+    .btn { background:var(--primary-color); color:#fff; padding:10px 14px; border-radius:8px; border:none; cursor:pointer; font-weight:600; }
+    .btn.secondary { background:var(--accent-color); }
+    .btn.ghost { background:transparent; color:var(--primary-color); border:1px solid #e3edf7; }
+    .btn.small { padding:6px 10px; font-size:0.9rem; }
+
+    .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px; }
+
+    .card {
+      background:var(--glass);
+      border-radius:12px;
+      padding:14px;
+      box-shadow:var(--card-shadow);
+      display:flex; flex-direction:column; gap:10px;
+      min-height:140px;
+    }
+
+    .card .title { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+    .card h3 { margin:0; font-size:1.05rem; font-weight:700; }
+    .badge { font-size:0.85rem; padding:6px 10px; border-radius:999px; background:#eee; color:#333; font-weight:600; }
+
+    .state-running { background: linear-gradient(90deg,#dff6ea,#dcf3e0); color: #145a32; }
+    .state-exited { background: linear-gradient(90deg,#fdecea,#fde9ea); color:#7a2f2f; }
+
+    .meta { font-size:0.9rem; color:#666; display:flex; gap:10px; flex-wrap:wrap; }
+
+    .actions { margin-top:auto; display:flex; gap:8px; flex-wrap:wrap; }
+
+    .log-window {
+      position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); width:min(900px,95%); max-height:75vh; overflow:auto;
+      background:#0b1220; color:#e6eef8; padding:14px; border-radius:10px; z-index:60; box-shadow:0 20px 40px rgba(0,0,0,0.6); display:none;
+    }
+    .log-window pre { white-space:pre-wrap; font-family:monospace; font-size:13px; margin:0; }
+    .log-close { position:absolute; right:12px; top:10px; background:transparent; border:1px solid rgba(255,255,255,0.12); color:#fff; padding:6px 8px; border-radius:6px; cursor:pointer; }
+
+    .stats-row { display:flex; gap:8px; align-items:center; font-size:0.9rem; color:#444; margin-top:6px; }
+    .progress { background:#eee; border-radius:999px; width:100%; height:8px; overflow:hidden; }
+    .progress > i { display:block; height:100%; background:linear-gradient(90deg,var(--accent-color),#7bd2ff); }
+
+    /* responsive */
+    @media (max-width:640px) {
+      header h1 { font-size:28px; }
+      .card { padding:12px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <div class="icon">☁︎</div>
+      <h1>CloudDock</h1>
+      <p>Your intuitive web-based mock Docker container management dashboard.</p>
+    </div>
+  </header>
+
+  <nav>
+    <div class="container">
+      <a href="#about">About</a>
+      <a href="#dashboard">Containers</a>
+      <a href="#architecture">Architecture</a>
+      <a href="#signup">Get Started</a>
+    </div>
+  </nav>
+
+  <main>
+    <section id="about" class="container">
+      <h2>About CloudDock</h2>
+      <p style="text-align:center;max-width:800px;margin:0 auto;">
+        A lightweight mock web UI to manage Docker containers. Use this while testing locally without Docker (mock mode) or with a real backend that exposes the same API.
+      </p>
+    </section>
+
+    <section id="dashboard" class="container" style="background:transparent;">
+      <h2>Containers Dashboard</h2>
+
+      <div class="controls">
+        <div class="left">
+          <button id="refreshBtn" class="btn small">Refresh</button>
+          <button id="pullBtn" class="btn small secondary">Pull Nginx (example)</button>
+          <div id="statusText" style="margin-left:12px;color:#555;font-weight:600;">Status: <span id="serverStatus">Checking...</span></div>
+        </div>
+        <div class="right">
+          <label style="font-size:0.9rem;color:#555;margin-right:8px;">Auto refresh</label>
+          <input id="autoRefresh" type="checkbox" checked />
+        </div>
+      </div>
+
+      <div id="cards" class="cards" aria-live="polite">
+        <!-- container cards injected here -->
+      </div>
+    </section>
+
+    <section id="architecture" class="container">
+      <h2>Architecture</h2>
+      <p style="text-align:center;max-width:700px;margin:0 auto;">CloudDock frontend communicates with a REST backend at <code>/api/containers</code> and <code>/api/images</code>. When Docker is not present the backend may return mock data.</p>
+      <div style="margin-top:20px;text-align:center;color:#666;">(This is a lightweight mock UI — replace with real metrics/dashboard later.)</div>
+    </section>
+
+    <section id="signup" class="container" style="background:linear-gradient(45deg,var(--accent-color),#4facfe);color:#fff;border-radius:10px;padding:28px;margin-bottom:40px;">
+      <h2 style="color:white">Ready to try CloudDock?</h2>
+      <p>Use this demo to interact with a mock or real backend. Add authentication/roles for production.</p>
+      <form id="signup-form" style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px;">
+        <input id="email-input" type="email" placeholder="Enter your email" style="padding:12px;border-radius:8px;border:none;min-width:240px;" required />
+        <button class="btn" type="submit">Secure Early Access</button>
+      </form>
+      <p id="form-message" style="text-align:center;margin-top:10px;"></p>
+    </section>
+  </main>
+
+  <footer style="background:var(--primary-color);color:#fff;padding:18px;text-align:center;">
+    <div class="container">&copy; 2025 CloudDock. All rights reserved.</div>
+  </footer>
+
+  <!-- Logs modal -->
+  <div id="logWindow" class="log-window" role="dialog" aria-modal="true" aria-hidden="true">
+    <button id="logClose" class="log-close">Close</button>
+    <h3 id="logTitle" style="margin-top:0;margin-bottom:8px;color:#d9eefd;"></h3>
+    <pre id="logContent">Loading logs...</pre>
+  </div>
+
+  <script>
+    // ---------------------------
+    // Config & helpers
+    // ---------------------------
+    const API_BASE = ''; // same origin, so '' will point to current host
+    const cardsEl = document.getElementById('cards');
+    const serverStatus = document.getElementById('serverStatus');
+    const refreshBtn = document.getElementById('refreshBtn');
+    const autoRefreshEl = document.getElementById('autoRefresh');
+    const pullBtn = document.getElementById('pullBtn');
+
+    const logWindow = document.getElementById('logWindow');
+    const logClose = document.getElementById('logClose');
+    const logContent = document.getElementById('logContent');
+    const logTitle = document.getElementById('logTitle');
+
+    let autoRefreshTimer = null;
+    let statsStreams = {}; // keep eventsource per container
+
+    function setStatus(text, healthy=true) {
+      serverStatus.textContent = text;
+      serverStatus.style.color = healthy ? 'var(--success)' : '#f39c12';
+    }
+
+    function shortName(name) {
+      if (!name) return '';
+      return name.replace('/', '');
+    }
+
+    // ---------------------------
+    // Fetch / API calls
+    // ---------------------------
+    async function apiGet(path) {
+      const res = await fetch(API_BASE + path);
+      if (!res.ok) throw new Error('HTTP ' + res.status + ' ' + res.statusText);
+      return res.json();
+    }
+    async function apiPost(path, body) {
+      const res = await fetch(API_BASE + path, { method: 'POST', headers:{'Content-Type':'application/json'}, body: body ? JSON.stringify(body) : undefined });
+      return res.json();
+    }
+    async function apiDelete(path) {
+      const res = await fetch(API_BASE + path, { method: 'DELETE' });
+      return res.json();
+    }
+
+    // ---------------------------
+    // Render containers
+    // ---------------------------
+    async function fetchContainers() {
+      try {
+        const data = await apiGet('/api/containers');
+        setStatus('OK', true);
+        return data;
+      } catch (err) {
+        // backend might be mock-less or down
+        setStatus('Unavailable', false);
+        console.error('fetchContainers error', err);
+        // return fallback empty list
+        return [];
+      }
+    }
+
+    function createCard(container) {
+      const id = container.Id || container.Id?.slice(0,12) || ('mock-'+Math.random().toString(36).slice(2,8));
+      const names = container.Names ? container.Names.join(', ') : (container.Name || '');
+      const state = (container.State || container.state || '').toLowerCase();
+      const status = container.Status || '';
+
+      const div = document.createElement('div');
+      div.className = 'card';
+      div.id = 'card-' + id;
+
+      // title
+      const title = document.createElement('div');
+      title.className = 'title';
+      const h3 = document.createElement('h3');
+      h3.textContent = shortName(names) || (container.Image || 'unknown');
+      title.appendChild(h3);
+
+      const badge = document.createElement('div');
+      badge.className = 'badge ' + (state.includes('run') ? 'state-running' : 'state-exited');
+      badge.textContent = (state || status || 'unknown').toUpperCase();
+      title.appendChild(badge);
+
+      div.appendChild(title);
+
+      // meta
+      const meta = document.createElement('div');
+      meta.className = 'meta';
+      meta.innerHTML = `<div>Image: <strong>${container.Image || '—'}</strong></div><div>ID: <strong>${(id||'—').slice(0,12)}</strong></div>`;
+      div.appendChild(meta);
+
+      // stats preview (cpu/mem placeholder)
+      const statsRow = document.createElement('div');
+      statsRow.className = 'stats-row';
+      statsRow.innerHTML = `
+        <div style="min-width:90px;font-size:0.9rem;color:#555;">CPU:</div>
+        <div style="flex:1;"><div class="progress"><i style="width:10%"></i></div></div>
+        <div style="min-width:90px;font-size:0.9rem;color:#555;">Mem:</div>
+        <div style="flex:1;"><div class="progress"><i style="width:12%"></i></div></div>
+      `;
+      div.appendChild(statsRow);
+
+      // actions
+      const actions = document.createElement('div');
+      actions.className = 'actions';
+
+      const startBtn = document.createElement('button');
+      startBtn.className = 'btn small';
+      startBtn.textContent = 'Start';
+      startBtn.onclick = () => performAction(id, 'start');
+
+      const stopBtn = document.createElement('button');
+      stopBtn.className = 'btn small ghost';
+      stopBtn.textContent = 'Stop';
+      stopBtn.onclick = () => performAction(id, 'stop');
+
+      const restartBtn = document.createElement('button');
+      restartBtn.className = 'btn small';
+      restartBtn.textContent = 'Restart';
+      restartBtn.onclick = () => performAction(id, 'restart');
+
+      const logsBtn = document.createElement('button');
+      logsBtn.className = 'btn small secondary';
+      logsBtn.textContent = 'Logs';
+      logsBtn.onclick = () => openLogs(id, names || container.Image || id);
+
+      const removeBtn = document.createElement('button');
+      removeBtn.className = 'btn small';
+      removeBtn.style.background = '#e74c3c';
+      removeBtn.textContent = 'Remove';
+      removeBtn.onclick = () => {
+        if (confirm('Remove container ' + (names || id) + '? This forces removal.')) {
+          performDelete(id);
+        }
+      };
+
+      actions.append(startBtn, stopBtn, restartBtn, logsBtn, removeBtn);
+      div.appendChild(actions);
+
+      return div;
+    }
+
+    async function render() {
+      cardsEl.innerHTML = '';
+      const list = await fetchContainers();
+      if (!Array.isArray(list) || list.length === 0) {
+        cardsEl.innerHTML = '<div style="padding:20px;color:#666;text-align:center;">No containers found (mock mode or backend unavailable)</div>';
+        return;
+      }
+
+      for (const c of list) {
+        // dockerode returns Id in c.Id; if list comes in different format try 'Id' or 'id'
+        const card = createCard(c);
+        cardsEl.appendChild(card);
+        attachStatsSubscription(c);
+      }
+    }
+
+    // ---------------------------
+    // Actions: start/stop/restart/remove
+    // ---------------------------
+    async function performAction(id, action) {
+      try {
+        const res = await apiPost(`/api/containers/${id}/${action}`);
+        console.log(action, res);
+        await render();
+      } catch (err) {
+        alert('Action failed: ' + err.message);
+      }
+    }
+
+    async function performDelete(id) {
+      try {
+        const res = await apiDelete(`/api/containers/${id}`);
+        console.log('delete', res);
+        await render();
+      } catch (err) {
+        alert('Delete failed: ' + err.message);
+      }
+    }
+
+    // ---------------------------
+    // Logs modal
+    // ---------------------------
+    async function openLogs(id, title) {
+      logTitle.textContent = `Logs — ${title}`;
+      logContent.textContent = 'Loading logs...';
+      logWindow.style.display = 'block';
+      logWindow.setAttribute('aria-hidden', 'false');
+
+      try {
+        // try streaming (follow=true). If backend pipes, this will hang until closed
+        // But fetch will resolve when not streaming, so we use simple fetch and show text
+        const res = await fetch(`/api/containers/${id}/logs?follow=false&tail=200`);
+        if (!res.ok) {
+          logContent.textContent = 'Failed to load logs: ' + res.statusText;
+          return;
+        }
+        const text = await res.text();
+        logContent.textContent = text || '(no logs)';
+      } catch (err) {
+        logContent.textContent = 'Error fetching logs: ' + err.message;
+      }
+    }
+
+    logClose.addEventListener('click', () => {
+      logWindow.style.display = 'none';
+      logWindow.setAttribute('aria-hidden', 'true');
+      logContent.textContent = '';
+    });
+
+    // ---------------------------
+    // Stats via EventSource (SSE)
+    // ---------------------------
+    function attachStatsSubscription(container) {
+      const id = container.Id || container.id;
+      if (!id) return;
+      // Avoid duplicate
+      if (statsStreams[id]) return;
+
+      try {
+        const sse = new EventSource(`/api/containers/${id}/stats`);
+        statsStreams[id] = sse;
+
+        sse.onmessage = (ev) => {
+          try {
+            const data = JSON.parse(ev.data);
+            // Find card and update progress bars
+            const card = document.getElementById('card-' + id);
+            if (!card) return;
+            // data may include memUsage, memLimit, cpu (raw)
+            const memUsage = data.memUsage || (data.raw && data.raw.memory_stats && data.raw.memory_stats.usage) || 0;
+            const memLimit = data.memLimit || (data.raw && data.raw.memory_stats && data.raw.memory_stats.limit) || 1;
+            const cpu = (data.cpu && data.cpu.total_usage) ? 5 + Math.random()*10 : (Math.random()*20); // fallback
+
+            const memPct = Math.min(100, Math.round((memUsage/memLimit)*100));
+            const cpuPct = Math.min(100, Math.round(cpuPctFromObj(data)));
+
+            // mutate first progress bars in card
+            const progressEls = card.querySelectorAll('.progress > i');
+            if (progressEls[0]) progressEls[0].style.width = cpuPct + '%';
+            if (progressEls[1]) progressEls[1].style.width = memPct + '%';
+          } catch (e) {
+            // ignore parse errors
+          }
+        };
+
+        sse.onerror = (e) => {
+          // If SSE fails (common in mock mode), close and cleanup
+          try { sse.close(); } catch {}
+          delete statsStreams[id];
+        };
+      } catch (e) {
+        // EventSource not supported or endpoint failed — ignore
+      }
+    }
+
+    function cpuPctFromObj(data) {
+      // best-effort: if raw cpu stats present compute delta (but we lack previous values here)
+      if (!data || !data.raw || !data.raw.cpu_stats || !data.raw.precpu_stats) return Math.round(Math.random()*15 + 5);
+      try {
+        const cpuDelta = data.raw.cpu_stats.cpu_usage.total_usage - (data.raw.precpu_stats.cpu_usage.total_usage || 0);
+        const systemDelta = data.raw.cpu_stats.system_cpu_usage - (data.raw.precpu_stats.system_cpu_usage || 0);
+        if (systemDelta > 0) {
+          const cpus = data.raw.cpu_stats.online_cpus || 1;
+          const pct = (cpuDelta / systemDelta) * cpus * 100;
+          return Math.round(Math.max(0, Math.min(100, pct)));
+        }
+      } catch (e) {}
+      return Math.round(Math.random()*15 + 5);
+    }
+
+    // ---------------------------
+    // Pull example (image management)
+    // ---------------------------
+    pullBtn.addEventListener('click', async () => {
+      pullBtn.disabled = true;
+      pullBtn.textContent = 'Pulling...';
+      try {
+        // will stream textual progress lines from API; read as text / streaming
+        const res = await fetch('/api/images/pull', {
+          method: 'POST',
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({ name: 'nginx:latest' })
+        });
+        if (!res.ok) {
+          alert('Pull failed: ' + res.statusText);
+          return;
+        }
+        const text = await res.text();
+        alert('Pull finished (check server logs). Response snippet:\n' + text.slice(0,400));
+        await render();
+      } catch (err) {
+        alert('Pull failed: ' + err.message);
+      } finally {
+        pullBtn.disabled = false;
+        pullBtn.textContent = 'Pull Nginx (example)';
+      }
+    });
+
+    // ---------------------------
+    // UI wiring & refresh loop
+    // ---------------------------
+    refreshBtn.addEventListener('click', render);
+
+    document.getElementById('signup-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const email = document.getElementById('email-input').value;
+      const msg = document.getElementById('form-message');
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        msg.textContent = 'Enter a valid email';
+        return;
+      }
+      msg.textContent = 'Thanks — we saved your email (demo)';
+      setTimeout(()=> msg.textContent = '', 4000);
+      document.getElementById('email-input').value = '';
+    });
+
+    // auto refresh control
+    function startAutoRefresh() {
+      stopAutoRefresh();
+      autoRefreshTimer = setInterval(() => render(), 5000);
+    }
+    function stopAutoRefresh() {
+      if (autoRefreshTimer) { clearInterval(autoRefreshTimer); autoRefreshTimer = null; }
+    }
+    autoRefreshEl.addEventListener('change', (e) => {
+      if (e.target.checked) startAutoRefresh(); else stopAutoRefresh();
+    });
+
+    // initial load and server check
+    async function initial() {
+      // check server status quickly
+      try {
+        const status = await fetch('/api/status');
+        if (status.ok) setStatus('OK', true);
+        else setStatus('Unavailable', false);
+      } catch (e) {
+        setStatus('Unavailable', false);
+      }
+      await render();
+      if (autoRefreshEl.checked) startAutoRefresh();
+    }
+
+    // run
+    initial();
+  </script>
+</body>
+</html>
